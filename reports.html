@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="assets/logo.png">
+<title>Reports — SMS Business Platform</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+</head>
+<body>
+<script>
+  if (!localStorage.getItem("smsp_session")) window.location.replace("login.html");
+</script>
+
+<div class="app-shell">
+  <aside class="sidebar" id="app-sidebar">
+    <div class="sidebar-brand">
+      <img src="assets/logo.png" alt="SMS Business Platform" class="brand-logo">
+      <h1>SMS Business Platform</h1>
+    </div>
+    <nav class="sidebar-nav">
+      <a href="dashboard.html"><i class="bi bi-speedometer2"></i> Dashboard</a>
+      <a href="clients.html"><i class="bi bi-people"></i> Clients</a>
+      <a href="sms.html"><i class="bi bi-chat-dots"></i> Send SMS</a>
+      <a href="payments.html"><i class="bi bi-credit-card"></i> Subscription</a>
+      <a href="reports.html" class="active"><i class="bi bi-bar-chart"></i> Reports</a>
+      <a href="settings.html"><i class="bi bi-gear"></i> Settings</a>
+      <a href="admin.html" id="nav-admin-link" style="display:none;"><i class="bi bi-shield-lock"></i> Admin Panel</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="admin-chip">
+        <div class="avatar" id="admin-avatar">A</div>
+        <div><div class="who" id="admin-username">–</div><div class="role" id="admin-role">Administrator</div></div>
+      </div>
+      <a href="#" class="logout-link" id="logout-link"><i class="bi bi-box-arrow-right"></i> Sign out</a>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-left"><button class="menu-toggle" id="menu-toggle-btn"><i class="bi bi-list"></i></button><h2>Reports</h2></div>
+      <div class="topbar-right"><button class="theme-toggle" id="theme-toggle-btn"><i class="bi bi-moon-stars"></i></button></div>
+    </header>
+
+    <div class="content">
+      <div class="page-head"><div><h2 id="reports-title">Statistics &amp; Trends</h2><p id="reports-sub">Track your client growth and SMS delivery performance.</p></div></div>
+
+      <!-- Regular user reports -->
+      <div id="user-reports-view">
+        <div class="grid-stats">
+          <div class="stat-card"><div class="stat-top"><div class="icon-badge" style="background:var(--accent-soft); color:var(--accent);"><i class="bi bi-people-fill"></i></div></div><div class="stat-value" id="rep-total-clients">–</div><div class="stat-label">Total Clients</div></div>
+          <div class="stat-card"><div class="stat-top"><div class="icon-badge" style="background:var(--success-soft); color:var(--success);"><i class="bi bi-send-check-fill"></i></div></div><div class="stat-value" id="rep-sms-sent">–</div><div class="stat-label">SMS Sent (all time)</div></div>
+          <div class="stat-card"><div class="stat-top"><div class="icon-badge" style="background:var(--danger-soft); color:var(--danger);"><i class="bi bi-x-octagon-fill"></i></div></div><div class="stat-value" id="rep-sms-failed">–</div><div class="stat-label">Failed SMS (all time)</div></div>
+        </div>
+        <div class="two-col">
+          <div class="card"><div class="card-head"><h3>SMS Sent — Last 7 Days</h3></div><div class="card-body"><canvas id="user-trend-chart" height="220"></canvas></div></div>
+          <div class="card"><div class="card-head"><h3>Delivery Status Breakdown</h3></div><div class="card-body"><canvas id="user-status-chart" height="220"></canvas></div></div>
+        </div>
+      </div>
+
+      <!-- Super Admin platform-wide reports -->
+      <div id="admin-reports-view" style="display:none;">
+        <div class="grid-stats">
+          <div class="stat-card"><div class="stat-top"><div class="icon-badge" style="background:var(--accent-soft); color:var(--accent);"><i class="bi bi-people-fill"></i></div></div><div class="stat-value" id="rep-total-users">–</div><div class="stat-label">Total Users</div></div>
+          <div class="stat-card"><div class="stat-top"><div class="icon-badge" style="background:var(--success-soft); color:var(--success);"><i class="bi bi-cash-stack"></i></div></div><div class="stat-value" id="rep-total-revenue">–</div><div class="stat-label">Total Revenue (approved)</div></div>
+        </div>
+        <div class="two-col">
+          <div class="card"><div class="card-head"><h3>New Users — Last 7 Days</h3></div><div class="card-body"><canvas id="admin-users-chart" height="220"></canvas></div></div>
+          <div class="card"><div class="card-head"><h3>Revenue — Last 7 Days</h3></div><div class="card-body"><canvas id="admin-revenue-chart" height="220"></canvas></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/reports.js"></script>
+<script>
+  requireAuth();
+  initThemeToggle();
+  initSidebarToggle();
+  initSessionChip();
+  initReportsPage();
+</script>
+</body>
+</html>

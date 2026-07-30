@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="assets/logo.png">
+<title>Subscription — SMS Business Platform</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+</head>
+<body>
+<script>
+  if (!localStorage.getItem("smsp_session")) window.location.replace("login.html");
+</script>
+
+<div class="app-shell">
+  <aside class="sidebar" id="app-sidebar">
+    <div class="sidebar-brand">
+      <img src="assets/logo.png" alt="SMS Business Platform" class="brand-logo">
+      <h1>SMS Business Platform</h1>
+    </div>
+    <nav class="sidebar-nav">
+      <a href="dashboard.html"><i class="bi bi-speedometer2"></i> Dashboard</a>
+      <a href="clients.html"><i class="bi bi-people"></i> Clients</a>
+      <a href="sms.html"><i class="bi bi-chat-dots"></i> Send SMS</a>
+      <a href="payments.html" class="active"><i class="bi bi-credit-card"></i> Subscription</a>
+      <a href="reports.html"><i class="bi bi-bar-chart"></i> Reports</a>
+      <a href="settings.html"><i class="bi bi-gear"></i> Settings</a>
+      <a href="admin.html" id="nav-admin-link" style="display:none;"><i class="bi bi-shield-lock"></i> Admin Panel</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="admin-chip">
+        <div class="avatar" id="admin-avatar">A</div>
+        <div><div class="who" id="admin-username">–</div><div class="role" id="admin-role">Administrator</div></div>
+      </div>
+      <a href="#" class="logout-link" id="logout-link"><i class="bi bi-box-arrow-right"></i> Sign out</a>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-left"><button class="menu-toggle" id="menu-toggle-btn"><i class="bi bi-list"></i></button><h2>Subscription</h2></div>
+      <div class="topbar-right"><button class="theme-toggle" id="theme-toggle-btn"><i class="bi bi-moon-stars"></i></button></div>
+    </header>
+
+    <div class="content">
+      <div class="page-head">
+        <div><h2>Your Subscription</h2><p>Choose a plan, make a manual payment, and submit it for approval.</p></div>
+      </div>
+
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-body">
+          <div class="two-col" style="align-items:center;">
+            <div>
+              <div class="text-muted" style="font-size:13px;">Current plan</div>
+              <div style="font-family:var(--font-display); font-size:22px; font-weight:700; margin-top:4px;" id="current-plan-label">–</div>
+              <div class="text-muted" style="font-size:13px; margin-top:6px;" id="current-plan-expiry">–</div>
+            </div>
+            <div id="current-plan-badge-wrap" style="text-align:right;"></div>
+          </div>
+        </div>
+      </div>
+
+      <h3 style="margin-bottom:14px;">Choose a Plan</h3>
+      <div class="plans-grid" id="plans-grid"></div>
+
+      <div class="card">
+        <div class="card-head"><h3>Manual Payment</h3></div>
+        <div class="card-body">
+          <div class="payment-instructions" id="payment-instructions-box">
+            <div class="row"><span class="label">Pay to</span><span class="value" id="pay-to-name">–</span></div>
+            <div class="row"><span class="label">Phone</span><span class="value" id="pay-to-phone">–</span></div>
+          </div>
+          <p class="helper-text mt-0" id="payment-notes"></p>
+
+          <div class="form-grid">
+            <div class="field"><label for="selected-plan-label">Selected plan</label><input type="text" id="selected-plan-label" disabled></div>
+            <div class="field"><label for="amount-input">Amount Paid</label><input type="number" id="amount-input" placeholder="e.g. 15000"></div>
+            <div class="field span-2"><label for="transaction-id-input">Transaction ID</label><input type="text" id="transaction-id-input" placeholder="e.g. MPESA12ABCD34"></div>
+            <div class="field span-2">
+              <label>Upload Screenshot (optional)</label>
+              <div class="screenshot-drop" id="screenshot-drop">
+                <i class="bi bi-cloud-arrow-up" style="font-size:22px;"></i>
+                <div>Click to upload a payment screenshot</div>
+                <input type="file" id="screenshot-input" accept="image/*" style="display:none;">
+                <img id="screenshot-preview" style="display:none;">
+              </div>
+            </div>
+          </div>
+          <button class="btn btn-primary" id="submit-payment-btn"><i class="bi bi-send-check"></i> Submit Payment</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px;">
+        <div class="card-head"><h3>My Payment History</h3></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Plan</th><th>Amount</th><th>Transaction ID</th><th>Status</th><th>Submitted</th></tr></thead>
+            <tbody id="my-payments-body"><tr><td colspan="5" class="text-muted">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/payment.js"></script>
+<script>
+  requireAuth();
+  initThemeToggle();
+  initSidebarToggle();
+  initSessionChip();
+  initPaymentsPage();
+</script>
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="assets/logo.png">
+<title>Create your account — SMS Business Platform</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+</head>
+<body>
+
+<div class="login-shell">
+  <div class="login-card auth-card-wide" style="max-width:480px;">
+    <div class="login-brand">
+      <img src="assets/logo.png" alt="SMS Business Platform" class="brand-logo-lg">
+      <h1>SMS Business Platform</h1>
+    </div>
+
+    <!-- STEP 1: REGISTRATION FORM -->
+    <div id="register-step">
+      <h2>Create your account</h2>
+      <p class="sub">A private Google Sheet database is created for you automatically, and you get a 3-day free trial.</p>
+      <div class="login-error" id="register-error"></div>
+
+      <form id="register-form" novalidate>
+        <div class="field"><label for="fullName">Full Name</label><input type="text" id="fullName" placeholder="Jane Mwangi" required></div>
+        <div class="field"><label for="businessName">Business Name</label><input type="text" id="businessName" placeholder="Acme Traders" required></div>
+        <div class="form-two">
+          <div class="field"><label for="phone">Phone Number</label><input type="text" id="phone" placeholder="0712345678" required></div>
+          <div class="field"><label for="email">Email Address</label><input type="email" id="email" placeholder="you@business.com" required></div>
+        </div>
+        <div class="form-two">
+          <div class="field"><label for="password">Password</label><input type="password" id="password" placeholder="At least 6 characters" required></div>
+          <div class="field"><label for="confirmPassword">Confirm Password</label><input type="password" id="confirmPassword" placeholder="Repeat password" required></div>
+        </div>
+        <div class="form-two">
+          <div class="field">
+            <label for="country">Country</label>
+            <select id="country">
+              <option>Tanzania</option><option>Kenya</option><option>Uganda</option><option>Rwanda</option><option>Nigeria</option>
+              <option>South Africa</option><option>Ghana</option><option>United States</option><option>United Kingdom</option><option>Other</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="timezone">Timezone</label>
+            <select id="timezone">
+              <option value="Africa/Dar_es_Salaam">Africa/Dar_es_Salaam</option>
+              <option value="Africa/Nairobi">Africa/Nairobi</option>
+              <option value="Africa/Kampala">Africa/Kampala</option>
+              <option value="Africa/Lagos">Africa/Lagos</option>
+              <option value="Africa/Johannesburg">Africa/Johannesburg</option>
+              <option value="Europe/London">Europe/London</option>
+              <option value="America/New_York">America/New_York</option>
+              <option value="UTC">UTC</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+      </form>
+      <p class="auth-tabs-link">Already have an account? <a href="login.html">Sign in</a></p>
+    </div>
+
+    <!-- STEP 2: OTP VERIFICATION -->
+    <div id="verify-step" style="display:none;">
+      <h2>Verify your email</h2>
+      <p class="sub">We sent a 6-digit code to <strong id="verify-email-label"></strong>.</p>
+      <div class="otp-inputs">
+        <input type="text" maxlength="1" inputmode="numeric">
+        <input type="text" maxlength="1" inputmode="numeric">
+        <input type="text" maxlength="1" inputmode="numeric">
+        <input type="text" maxlength="1" inputmode="numeric">
+        <input type="text" maxlength="1" inputmode="numeric">
+        <input type="text" maxlength="1" inputmode="numeric">
+      </div>
+      <button class="btn btn-primary btn-block" id="verify-otp-btn">Verify Email</button>
+      <p class="resend-row">Didn't get a code? <a href="#" id="resend-otp-link">Resend</a></p>
+    </div>
+  </div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/register.js"></script>
+<script>
+  initRegisterPage();
+</script>
+</body>
+</html>

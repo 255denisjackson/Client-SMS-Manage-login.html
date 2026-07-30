@@ -1,0 +1,126 @@
+/**
+ * ============================================================
+ * AUTH.JS
+ * Wires up login.html: the sign-in form, and the "Forgot
+ * Password" flow (request OTP -> verify OTP -> set new password).
+ * ============================================================
+ */
+
+function redirectIfAuthenticated() {
+  const session = getSession();
+  if (session) window.location.href = session.role === "SuperAdmin" ? "admin.html" : "dashboard.html";
+}
+
+function initLoginForm() {
+  redirectIfAuthenticated();
+
+  const form = document.getElementById("login-form");
+  const errorBox = document.getElementById("login-error");
+  const passwordInput = document.getElementById("password");
+  const toggleIcon = document.getElementById("toggle-password");
+
+  toggleIcon.addEventListener("click", () => {
+    const isPassword = passwordInput.type === "password";
+    passwordInput.type = isPassword ? "text" : "password";
+    toggleIcon.className = isPassword ? "bi bi-eye-slash" : "bi bi-eye";
+  });
+
+  form.addEventListener("submit", async function (e) {
+    e.preventDefault();
+    errorBox.style.display = "none";
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+    const rememberMe = document.getElementById("remember-me").checked;
+
+    showLoading("Signing in…");
+    try {
+      const res = await apiPost("login", { email, password });
+      if (!res.success) throw new Error(res.message || "Login failed.");
+      saveSession(res.session);
+      if (rememberMe) localStorage.setItem("smsp_remember_email", email);
+      else localStorage.removeItem("smsp_remember_email");
+      window.location.href = res.session.role === "SuperAdmin" ? "admin.html" : "dashboard.html";
+    } catch (err) {
+      errorBox.textContent = err.message;
+      errorBox.style.display = "block";
+    } finally {
+      hideLoading();
+    }
+  });
+
+  const rememberedEmail = localStorage.getItem("smsp_remember_email");
+  if (rememberedEmail) {
+    document.getElementById("email").value = rememberedEmail;
+    document.getElementById("remember-me").checked = true;
+  }
+
+  wireForgotPassword();
+}
+
+/**
+ * Handles the "Forgot Password" modal: request OTP -> confirm OTP
+ * + new password -> reset via the resetPassword API action.
+ */
+function wireForgotPassword() {
+  const openLink = document.getElementById("forgot-password-link");
+  const modal = document.getElementById("forgot-password-modal");
+  const stepRequest = document.getElementById("fp-step-request");
+  const stepReset = document.getElementById("fp-step-reset");
+
+  openLink.addEventListener("click", (e) => {
+    e.preventDefault();
+    stepRequest.style.display = "block";
+    stepReset.style.display = "none";
+    document.getElementById("fp-request-foot").style.display = "flex";
+    document.getElementById("fp-reset-foot").style.display = "none";
+    document.getElementById("fp-email").value = "";
+    modal.classList.add("show");
+  });
+
+  modal.querySelectorAll('[data-close-modal="forgot-password-modal"]').forEach(el => {
+    el.addEventListener("click", () => modal.classList.remove("show"));
+  });
+
+  document.getElementById("fp-send-otp-btn").addEventListener("click", async () => {
+    const email = document.getElementById("fp-email").value.trim();
+    if (!email) { showToast("Missing email", "Please enter your account email.", "error"); return; }
+
+    showLoading("Sending reset code…");
+    try {
+      const res = await apiPost("forgotPassword", { email });
+      if (!res.success) throw new Error(res.message || "Could not send reset code.");
+      showToast("Code sent", res.message, "success");
+      document.getElementById("fp-reset-email").value = email;
+      stepRequest.style.display = "none";
+      stepReset.style.display = "block";
+      document.getElementById("fp-request-foot").style.display = "none";
+      document.getElementById("fp-reset-foot").style.display = "flex";
+    } catch (err) {
+      showToast("Error", err.message, "error");
+    } finally {
+      hideLoading();
+    }
+  });
+
+  document.getElementById("fp-reset-btn").addEventListener("click", async () => {
+    const email = document.getElementById("fp-reset-email").value;
+    const otp = document.getElementById("fp-otp").value.trim();
+    const newPassword = document.getElementById("fp-new-password").value;
+    const confirmPassword = document.getElementById("fp-confirm-password").value;
+
+    if (!otp || !newPassword) { showToast("Missing fields", "Please fill in all fields.", "error"); return; }
+    if (newPassword !== confirmPassword) { showToast("Mismatch", "Passwords do not match.", "error"); return; }
+
+    showLoading("Resetting password…");
+    try {
+      const res = await apiPost("resetPassword", { email, otp, newPassword });
+      if (!res.success) throw new Error(res.message || "Could not reset password.");
+      showToast("Password reset", res.message, "success");
+      modal.classList.remove("show");
+    } catch (err) {
+      showToast("Error", err.message, "error");
+    } finally {
+      hideLoading();
+    }
+  });
+}

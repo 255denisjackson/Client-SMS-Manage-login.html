@@ -1,0 +1,95 @@
+/**
+ * ============================================================
+ * DASHBOARD.JS
+ * Populates dashboard.html: stat cards, broadcast + subscription
+ * banners, recent clients table, and upcoming expiry card.
+ * ============================================================
+ */
+
+async function initDashboard() {
+  await Promise.all([loadDashboardStats(), loadBroadcastBanner()]);
+}
+
+async function loadDashboardStats() {
+  try {
+    const res = await apiGet("getDashboardStats");
+    if (!res.success) throw new Error(res.message || "Failed to load dashboard stats.");
+    const s = res.stats;
+
+    document.getElementById("stat-total-clients").textContent = s.totalClients ?? 0;
+    document.getElementById("stat-sms-today").textContent = s.smsToday ?? 0;
+    document.getElementById("stat-sms-month").textContent = s.smsThisMonth ?? 0;
+
+    const subEl = document.getElementById("stat-subscription");
+    subEl.textContent = s.subscription.active ? s.subscription.plan : "Expired";
+    subEl.style.color = s.subscription.active ? "var(--success)" : "var(--danger)";
+
+    renderRecentClients(s.recentClients || []);
+    renderSubscriptionBanner(s.subscription);
+    renderExpiryCard(s.subscription);
+  } catch (err) {
+    console.error(err);
+    showToast("Could not load dashboard", err.message, "error");
+  }
+}
+
+function renderRecentClients(clients) {
+  const tbody = document.getElementById("recent-clients-body");
+  if (clients.length === 0) { tbody.innerHTML = `<tr><td colspan="3" class="text-muted">No clients added yet.</td></tr>`; return; }
+  tbody.innerHTML = clients.map(c => `
+    <tr><td>${escapeHtml(c.name)}</td><td>${escapeHtml(c.phone)}</td><td class="text-muted">${escapeHtml(c.dateAdded)}</td></tr>
+  `).join("");
+}
+
+function renderSubscriptionBanner(subscription) {
+  const slot = document.getElementById("subscription-banner-slot");
+  const session = getSession();
+  if (session.role === "SuperAdmin") { slot.innerHTML = ""; return; }
+
+  if (!subscription.active) {
+    slot.innerHTML = `
+      <div class="banner banner-danger">
+        <i class="bi bi-exclamation-octagon-fill"></i>
+        <span>Your subscription has expired. Adding clients and sending SMS is disabled until you renew.</span>
+        <a href="payments.html" class="btn btn-danger btn-sm banner-action">Renew Now</a>
+      </div>`;
+  } else if (subscription.daysRemaining <= 3) {
+    slot.innerHTML = `
+      <div class="banner banner-warning">
+        <i class="bi bi-clock-fill"></i>
+        <span>Your ${escapeHtml(subscription.plan)} plan expires in ${subscription.daysRemaining} day(s).</span>
+        <a href="payments.html" class="btn btn-outline btn-sm banner-action">Renew</a>
+      </div>`;
+  } else {
+    slot.innerHTML = "";
+  }
+}
+
+function renderExpiryCard(subscription) {
+  const body = document.getElementById("expiry-card-body");
+  const session = getSession();
+  if (session.role === "SuperAdmin") {
+    body.innerHTML = `<div class="text-muted">Super Admin accounts never expire.</div>`;
+    return;
+  }
+  body.innerHTML = `
+    <div class="stat-value" style="font-size:22px;">${escapeHtml(formatDate(subscription.expiry))}</div>
+    <div class="text-muted" style="margin-top:6px;">
+      ${subscription.active ? `${subscription.daysRemaining} day(s) remaining on the <strong>${escapeHtml(subscription.plan)}</strong> plan.` : "Your plan has expired."}
+    </div>
+    <a href="payments.html" class="btn btn-outline btn-sm w-100" style="margin-top:14px;"><i class="bi bi-credit-card"></i> Manage Subscription</a>
+  `;
+}
+
+async function loadBroadcastBanner() {
+  try {
+    const res = await apiGet("getBroadcasts");
+    if (!res.success || !res.broadcast) return;
+    const slot = document.getElementById("broadcast-banner-slot");
+    slot.innerHTML = `
+      <div class="banner banner-info">
+        <i class="bi bi-megaphone-fill"></i>
+        <span><strong>Platform announcement:</strong> ${escapeHtml(res.broadcast.message)}</span>
+      </div>`;
+  } catch (err) { console.error(err); }
+}

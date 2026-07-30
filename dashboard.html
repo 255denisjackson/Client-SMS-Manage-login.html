@@ -1,0 +1,306 @@
+/**
+ * ============================================================
+ * ADMIN.JS
+ * Handles admin.html (Super Admin only): platform stats, user
+ * search & management (suspend/activate/delete/reset password/
+ * change plan/view SMS history/open Google Sheet), pending
+ * payment approval/rejection, broadcast messaging, and platform
+ * settings.
+ * ============================================================
+ */
+
+let adminUsersCache = [];
+let adminPlansCache = [];
+let currentDetailUserId = null;
+let pendingDeleteUserId = null;
+let pendingRejectPaymentId = null;
+
+async function initAdminPage() {
+  wireTabs();
+  wireUserSearch();
+  wireUserDetailModal();
+  wireBroadcast();
+  wirePlatformSettings();
+
+  await Promise.all([loadAdminStats(), loadAdminUsers(), loadAdminPayments(), loadPlansForAdmin(), loadPlatformSettings()]);
+}
+
+// ---------------------------------------------------------
+// TABS
+// ---------------------------------------------------------
+function wireTabs() {
+  document.querySelectorAll("#admin-tabs button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#admin-tabs button").forEach(b => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".admin-tab-panel").forEach(p => p.classList.remove("active"));
+      document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+    });
+  });
+}
+
+// ---------------------------------------------------------
+// DASHBOARD STATS
+// ---------------------------------------------------------
+async function loadAdminStats() {
+  try {
+    const res = await apiGet("adminGetStats");
+    if (!res.success) throw new Error(res.message);
+    const s = res.stats;
+    document.getElementById("admin-total-users").textContent = s.totalUsers;
+    document.getElementById("admin-active-users").textContent = s.activeUsers;
+    document.getElementById("admin-expired-users").textContent = s.expiredUsers;
+    document.getElementById("admin-pending-payments").textContent = s.pendingPayments;
+    document.getElementById("admin-monthly-revenue").textContent = Number(s.monthlyRevenue).toLocaleString();
+  } catch (err) { showToast("Could not load stats", err.message, "error"); }
+}
+
+// ---------------------------------------------------------
+// USERS
+// ---------------------------------------------------------
+function wireUserSearch() {
+  document.getElementById("admin-user-search").addEventListener("input", debounce(() => loadAdminUsers(document.getElementById("admin-user-search").value), 300));
+}
+
+async function loadAdminUsers(query = "") {
+  const tbody = document.getElementById("admin-users-body");
+  try {
+    const res = await apiGet("adminSearchUsers", { query });
+    if (!res.success) throw new Error(res.message);
+    adminUsersCache = res.users;
+    if (adminUsersCache.length === 0) { tbody.innerHTML = `<tr><td colspan="7" class="text-muted">No users found.</td></tr>`; return; }
+
+    tbody.innerHTML = adminUsersCache.map(u => `
+      <tr>
+        <td>${escapeHtml(u.fullName)}</td>
+        <td class="text-muted">${escapeHtml(u.businessName)}</td>
+        <td class="text-muted">${escapeHtml(u.email)}</td>
+        <td><span class="badge ${u.status === 'Active' ? (u.active ? 'badge-success' : 'badge-warning') : 'badge-danger'}">${u.status === 'Active' ? (u.active ? 'Active' : 'Expired') : 'Suspended'}</span></td>
+        <td class="text-muted">${escapeHtml(u.subscriptionPlan)}</td>
+        <td class="text-muted">${escapeHtml(formatDate(u.subscriptionExpiry))}</td>
+        <td><button class="btn btn-outline btn-sm view-user-btn" data-id="${escapeHtml(u.userId)}">Manage</button></td>
+      </tr>`).join("");
+
+    tbody.querySelectorAll(".view-user-btn").forEach(btn => btn.addEventListener("click", () => openUserDetail(btn.dataset.id)));
+  } catch (err) { tbody.innerHTML = `<tr><td colspan="7" class="text-muted">Could not load users: ${escapeHtml(err.message)}</td></tr>`; }
+}
+
+async function loadPlansForAdmin() {
+  try {
+    const res = await apiGet("getPlans");
+    if (res.success) adminPlansCache = res.plans;
+  } catch (err) { console.error(err); }
+}
+
+function wireUserDetailModal() {
+  document.querySelectorAll('[data-close-modal="user-detail-modal"]').forEach(el => el.addEventListener("click", () => document.getElementById("user-detail-modal").classList.remove("show")));
+
+  document.getElementById("user-suspend-btn").addEventListener("click", () => performUserAction("adminSuspendUser", "User suspended."));
+  document.getElementById("user-activate-btn").addEventListener("click", () => performUserAction("adminActivateUser", "User activated."));
+
+  document.getElementById("user-reset-password-btn").addEventListener("click", async () => {
+    showLoading("Resetting password…");
+    try {
+      const res = await apiPost("adminResetPassword", { targetUserId: currentDetailUserId });
+      if (!res.success) throw new Error(res.message);
+      showToast("Password reset", `${res.message} New password: ${res.newPassword}`, "success");
+    } catch (err) { showToast("Error", err.message, "error"); }
+    finally { hideLoading(); }
+  });
+
+  document.getElementById("user-open-sheet-btn").addEventListener("click", async () => {
+    showLoading("Fetching database link…");
+    try {
+      const res = await apiGet("adminGetUserSheetUrl", { targetUserId: currentDetailUserId });
+      if (!res.success) throw new Error(res.message);
+      window.open(res.url, "_blank");
+    } catch (err) { showToast("Error", err.message, "error"); }
+    finally { hideLoading(); }
+  });
+
+  document.getElementById("user-delete-btn").addEventListener("click", () => {
+    const user = adminUsersCache.find(u => u.userId === currentDetailUserId);
+    pendingDeleteUserId = currentDetailUserId;
+    document.getElementById("delete-user-name").textContent = user ? user.fullName : "this user";
+    document.getElementById("delete-user-modal").classList.add("show");
+  });
+  document.querySelectorAll('[data-close-modal="delete-user-modal"]').forEach(el => el.addEventListener("click", () => document.getElementById("delete-user-modal").classList.remove("show")));
+  document.getElementById("confirm-delete-user-btn").addEventListener("click", async () => {
+    showLoading("Deleting user…");
+    try {
+      const res = await apiPost("adminDeleteUser", { targetUserId: pendingDeleteUserId });
+      if (!res.success) throw new Error(res.message);
+      document.getElementById("delete-user-modal").classList.remove("show");
+      document.getElementById("user-detail-modal").classList.remove("show");
+      showToast("User deleted", res.message, "success");
+      await Promise.all([loadAdminUsers(), loadAdminStats()]);
+    } catch (err) { showToast("Error", err.message, "error"); }
+    finally { hideLoading(); }
+  });
+
+  document.getElementById("apply-plan-btn").addEventListener("click", async () => {
+    const plan = document.getElementById("user-detail-plan-select").value;
+    showLoading("Updating plan…");
+    try {
+      const res = await apiPost("adminChangeUserPlan", { targetUserId: currentDetailUserId, plan });
+      if (!res.success) throw new Error(res.message);
+      showToast("Plan updated", res.message, "success");
+      await Promise.all([loadAdminUsers(), loadAdminStats()]);
+    } catch (err) { showToast("Error", err.message, "error"); }
+    finally { hideLoading(); }
+  });
+}
+
+async function performUserAction(action, successMessage) {
+  showLoading("Updating user…");
+  try {
+    const res = await apiPost(action, { targetUserId: currentDetailUserId });
+    if (!res.success) throw new Error(res.message);
+    showToast("Success", res.message || successMessage, "success");
+    await Promise.all([loadAdminUsers(), loadAdminStats()]);
+  } catch (err) { showToast("Error", err.message, "error"); }
+  finally { hideLoading(); }
+}
+
+async function openUserDetail(userId) {
+  currentDetailUserId = userId;
+  const user = adminUsersCache.find(u => u.userId === userId);
+  document.getElementById("user-detail-name").textContent = user ? `${user.fullName} — ${user.businessName}` : "User";
+
+  const select = document.getElementById("user-detail-plan-select");
+  select.innerHTML = adminPlansCache.map(p => `<option value="${escapeHtml(p.planName)}" ${user && user.subscriptionPlan === p.planName ? "selected" : ""}>${escapeHtml(p.planName)}</option>`).join("");
+
+  document.getElementById("user-detail-modal").classList.add("show");
+  document.getElementById("user-detail-sms-body").innerHTML = `<tr><td colspan="4" class="text-muted">Loading…</td></tr>`;
+
+  try {
+    const res = await apiGet("adminGetUserSmsHistory", { targetUserId: userId });
+    if (!res.success) throw new Error(res.message);
+    const history = res.history.slice().sort((a, b) => new Date(`${b.date} ${b.time}`) - new Date(`${a.date} ${a.time}`)).slice(0, 30);
+    document.getElementById("user-detail-sms-body").innerHTML = history.length === 0
+      ? `<tr><td colspan="4" class="text-muted">No SMS sent yet.</td></tr>`
+      : history.map(h => `
+          <tr><td>${escapeHtml(h.phone)}</td><td style="max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(h.message)}</td>
+          <td><span class="badge ${h.status === 'Sent' || h.status === 'Success' ? 'badge-success' : 'badge-danger'}">${escapeHtml(h.status)}</span></td>
+          <td class="text-muted">${escapeHtml(h.date)}</td></tr>`).join("");
+  } catch (err) {
+    document.getElementById("user-detail-sms-body").innerHTML = `<tr><td colspan="4" class="text-muted">Could not load: ${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+// ---------------------------------------------------------
+// PAYMENTS
+// ---------------------------------------------------------
+async function loadAdminPayments() {
+  const tbody = document.getElementById("admin-payments-body");
+  try {
+    const res = await apiGet("adminGetPendingPayments");
+    if (!res.success) throw new Error(res.message);
+    if (res.payments.length === 0) { tbody.innerHTML = `<tr><td colspan="7" class="text-muted">No pending payments.</td></tr>`; return; }
+
+    tbody.innerHTML = res.payments.map(p => `
+      <tr>
+        <td>${escapeHtml(p.userFullName)}<div class="text-muted" style="font-size:11.5px;">${escapeHtml(p.userEmail)}</div></td>
+        <td>${escapeHtml(p.plan)}</td>
+        <td>${Number(p.amount).toLocaleString()}</td>
+        <td class="text-muted">${escapeHtml(p.transactionId)}</td>
+        <td class="text-muted">${escapeHtml(p.submittedDate)}</td>
+        <td>${p.screenshotUrl ? `<button class="btn btn-ghost btn-sm view-screenshot-btn" data-url="${escapeHtml(p.screenshotUrl)}"><i class="bi bi-image"></i> View</button>` : `<span class="text-muted">—</span>`}</td>
+        <td class="row-actions">
+          <button class="btn btn-icon btn-outline approve-payment-btn" data-id="${escapeHtml(p.paymentId)}" title="Approve"><i class="bi bi-check-lg" style="color:var(--success);"></i></button>
+          <button class="btn btn-icon btn-outline reject-payment-btn" data-id="${escapeHtml(p.paymentId)}" title="Reject"><i class="bi bi-x-lg" style="color:var(--danger);"></i></button>
+        </td>
+      </tr>`).join("");
+
+    tbody.querySelectorAll(".view-screenshot-btn").forEach(btn => btn.addEventListener("click", () => {
+      document.getElementById("screenshot-view-img").src = btn.dataset.url;
+      document.getElementById("screenshot-view-modal").classList.add("show");
+    }));
+    tbody.querySelectorAll(".approve-payment-btn").forEach(btn => btn.addEventListener("click", () => approvePayment(btn.dataset.id)));
+    tbody.querySelectorAll(".reject-payment-btn").forEach(btn => btn.addEventListener("click", () => {
+      pendingRejectPaymentId = btn.dataset.id;
+      document.getElementById("reject-payment-modal").classList.add("show");
+    }));
+  } catch (err) { tbody.innerHTML = `<tr><td colspan="7" class="text-muted">Could not load payments: ${escapeHtml(err.message)}</td></tr>`; }
+}
+
+async function approvePayment(paymentId) {
+  showLoading("Approving payment…");
+  try {
+    const res = await apiPost("adminApprovePayment", { paymentId });
+    if (!res.success) throw new Error(res.message);
+    showToast("Payment approved", res.message, "success");
+    await Promise.all([loadAdminPayments(), loadAdminStats(), loadAdminUsers()]);
+  } catch (err) { showToast("Error", err.message, "error"); }
+  finally { hideLoading(); }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll('[data-close-modal="screenshot-view-modal"]').forEach(el => el.addEventListener("click", () => document.getElementById("screenshot-view-modal").classList.remove("show")));
+  document.querySelectorAll('[data-close-modal="reject-payment-modal"]').forEach(el => el.addEventListener("click", () => document.getElementById("reject-payment-modal").classList.remove("show")));
+  const confirmRejectBtn = document.getElementById("confirm-reject-payment-btn");
+  if (confirmRejectBtn) confirmRejectBtn.addEventListener("click", async () => {
+    showLoading("Rejecting payment…");
+    try {
+      const res = await apiPost("adminRejectPayment", { paymentId: pendingRejectPaymentId });
+      if (!res.success) throw new Error(res.message);
+      document.getElementById("reject-payment-modal").classList.remove("show");
+      showToast("Payment rejected", res.message, "success");
+      await Promise.all([loadAdminPayments(), loadAdminStats()]);
+    } catch (err) { showToast("Error", err.message, "error"); }
+    finally { hideLoading(); }
+  });
+});
+
+// ---------------------------------------------------------
+// BROADCAST
+// ---------------------------------------------------------
+function wireBroadcast() {
+  document.getElementById("send-broadcast-btn").addEventListener("click", async () => {
+    const message = document.getElementById("broadcast-message-input").value.trim();
+    if (!message) { showToast("Empty message", "Please write a broadcast message first.", "error"); return; }
+    showLoading("Sending broadcast…");
+    try {
+      const res = await apiPost("adminBroadcastMessage", { message });
+      if (!res.success) throw new Error(res.message);
+      showToast("Broadcast sent", res.message, "success");
+      document.getElementById("broadcast-message-input").value = "";
+    } catch (err) { showToast("Error", err.message, "error"); }
+    finally { hideLoading(); }
+  });
+}
+
+// ---------------------------------------------------------
+// PLATFORM SETTINGS
+// ---------------------------------------------------------
+async function loadPlatformSettings() {
+  try {
+    const res = await apiGet("getPlatformSettings");
+    if (!res.success) throw new Error(res.message);
+    const s = res.settings;
+    document.getElementById("ps-company-name").value = s.companyName || "";
+    document.getElementById("ps-pay-to").value = s.paymentInstructionsPayTo || "";
+    document.getElementById("ps-pay-phone").value = s.paymentInstructionsPhone || "";
+    document.getElementById("ps-pay-notes").value = s.paymentInstructionsNotes || "";
+    document.getElementById("ps-terms").value = s.terms || "";
+    document.getElementById("ps-privacy").value = s.privacy || "";
+  } catch (err) { showToast("Could not load platform settings", err.message, "error"); }
+}
+
+function wirePlatformSettings() {
+  document.getElementById("save-platform-settings-btn").addEventListener("click", async () => {
+    showLoading("Saving platform settings…");
+    try {
+      const res = await apiPost("adminUpdatePlatformSettings", {
+        companyName: document.getElementById("ps-company-name").value.trim(),
+        paymentInstructionsPayTo: document.getElementById("ps-pay-to").value.trim(),
+        paymentInstructionsPhone: document.getElementById("ps-pay-phone").value.trim(),
+        paymentInstructionsNotes: document.getElementById("ps-pay-notes").value.trim(),
+        terms: document.getElementById("ps-terms").value.trim(),
+        privacy: document.getElementById("ps-privacy").value.trim()
+      });
+      if (!res.success) throw new Error(res.message);
+      showToast("Settings saved", res.message, "success");
+    } catch (err) { showToast("Error", err.message, "error"); }
+    finally { hideLoading(); }
+  });
+}
